@@ -3405,6 +3405,12 @@ impl<H> Easy2<H> {
     }
 
     fn setopt_str(&mut self, opt: curl_sys::CURLoption, val: &CStr) -> Result<(), Error> {
+        // libcurl documents that string options longer than
+        // CURL_MAX_INPUT_LENGTH (8 MB) are not accepted; reject them here
+        // instead of relying on the linked libcurl version to do so.
+        if val.to_bytes().len() >= 8_000_000 {
+            return Err(Error::new(curl_sys::CURLE_BAD_FUNCTION_ARGUMENT));
+        }
         self.setopt_ptr(opt, val.as_ptr())
     }
 
