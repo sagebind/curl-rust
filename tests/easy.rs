@@ -1035,3 +1035,11 @@ fn test_timeout() {
             .unwrap()
     );
 }
+
+#[test]
+fn referer_too_long_is_an_error() {
+    let mut h = handle();
+    let long = "a".repeat(9 * 1024 * 1024);
+    assert!(h.referer(&long).unwrap_err().is_bad_function_argument());
+    t!(h.referer("http://example.com/"));
+}
