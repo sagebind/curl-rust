@@ -3265,18 +3265,24 @@ impl<H> Easy2<H> {
         if s.is_empty() {
             return String::new();
         }
-        unsafe {
-            let p = curl_sys::curl_easy_escape(
-                self.inner.handle,
-                s.as_ptr() as *const _,
-                s.len() as c_int,
-            );
-            assert!(!p.is_null());
-            let ret = str::from_utf8(CStr::from_ptr(p).to_bytes()).unwrap();
-            let ret = String::from(ret);
-            curl_sys::curl_free(p as *mut _);
-            ret
+        // libcurl rejects inputs longer than CURL_MAX_INPUT_LENGTH (8 MB) by
+        // returning NULL, and `len` is a C int. Percent-encoding is bytewise,
+        // so encode in bounded chunks and concatenate.
+        const CHUNK: usize = 4 * 1024 * 1024;
+        let mut out = String::with_capacity(s.len());
+        for chunk in s.chunks(CHUNK) {
+            unsafe {
+                let p = curl_sys::curl_easy_escape(
+                    self.inner.handle,
+                    chunk.as_ptr() as *const _,
+                    chunk.len() as c_int,
+                );
+                assert!(!p.is_null());
+                out.push_str(str::from_utf8(CStr::from_ptr(p).to_bytes()).unwrap());
+                curl_sys::curl_free(p as *mut _);
+            }
         }
+        out
     }
 
     /// URL decodes a string `s`, returning `None` if it fails

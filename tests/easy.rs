@@ -1035,3 +1035,13 @@ fn test_timeout() {
             .unwrap()
     );
 }
+
+#[test]
+fn url_encode_large_input() {
+    // Larger than libcurl's CURL_MAX_INPUT_LENGTH (8 MB); must not panic.
+    let mut h = handle();
+    let input = vec![b' '; 9 * 1024 * 1024];
+    let out = h.url_encode(&input);
+    assert_eq!(out.len(), 3 * input.len());
+    assert!(out.starts_with("%20%20"));
+}
