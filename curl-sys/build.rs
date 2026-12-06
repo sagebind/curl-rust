@@ -476,7 +476,11 @@ fn main() {
                 // poll() on various versions of macOS are janky, so only use it
                 // on non-macOS unix-likes. This matches the official default
                 // build configuration as well.
-                .define("HAVE_POLL_FINE", None);
+                //
+                // curl 8.11 renamed `HAVE_POLL_FINE` to `HAVE_POLL`. Without
+                // it libcurl waits with select(), which cannot handle a file
+                // descriptor at or above FD_SETSIZE (1024 on Linux).
+                .define("HAVE_POLL", None);
         }
 
         if cfg!(feature = "spnego") {
