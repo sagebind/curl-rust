@@ -312,12 +312,19 @@ impl<'form, 'data> Part<'form, 'data> {
         if let Some(err) = self.error.clone() {
             return Err(err);
         }
+        // Like with `contents`, curl calls strlen on the name if its length
+        // is 0, so an empty name must point to a null byte.
+        let name = if self.name.is_empty() {
+            b"\x00"
+        } else {
+            self.name.as_bytes()
+        };
         let rc = unsafe {
             curl_sys::curl_formadd(
                 &mut self.form.head,
                 &mut self.form.tail,
                 curl_sys::CURLFORM_COPYNAME,
-                self.name.as_ptr(),
+                name.as_ptr(),
                 curl_sys::CURLFORM_NAMELENGTH,
                 self.name.len(),
                 curl_sys::CURLFORM_ARRAY,

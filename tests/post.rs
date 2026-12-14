@@ -63,6 +63,38 @@ fn custom() {
     t!(handle.perform());
 }
 
+#[test]
+fn empty_name() {
+    let s = Server::new();
+    s.receive(&format!(
+        "\
+         POST / HTTP/1.1\r\n\
+         Host: 127.0.0.1:$PORT\r\n\
+         Accept: */*\r\n\
+         Content-Length: {}\r\n\
+         Content-Type: multipart/form-data; boundary=--[..]\r\n\
+         \r\n\
+         --[..]\r\n\
+         Content-Disposition: form-data; name=\"\"\r\n\
+         \r\n\
+         1234\r\n\
+         --[..]\r\n",
+        multipart_boundary_size() + 3
+    ));
+    s.send("HTTP/1.1 200 OK\r\n\r\n");
+
+    // An empty name that is not followed by a null byte, so that curl
+    // would read past it if it called strlen on it.
+    let name = &"foo\0"[..0];
+
+    let mut handle = handle();
+    let mut form = Form::new();
+    t!(form.part(name).contents(b"1234").add());
+    t!(handle.url(&s.url("/")));
+    t!(handle.httppost(form));
+    t!(handle.perform());
+}
+
 #[cfg(feature = "static-curl")]
 #[test]
 fn buffer() {
