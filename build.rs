@@ -20,7 +20,13 @@ fn main() {
         Err(_) => false,
     };
 
-    if use_openssl {
+    // libcurl's rustls backend takes its roots from CURLOPT_CAINFO too, and a
+    // static libcurl has no default CA bundle to fall back on. openssl-probe
+    // is only a dependency on Unix.
+    let use_rustls =
+        env::var_os("CARGO_FEATURE_RUSTLS").is_some() && env::var_os("CARGO_CFG_UNIX").is_some();
+
+    if use_openssl || use_rustls {
         let apple_sectrust = env::var_os("CARGO_FEATURE_APPLE_SECTRUST").is_some()
             && env::var("CARGO_CFG_TARGET_VENDOR").ok().as_deref() == Some("apple");
 
