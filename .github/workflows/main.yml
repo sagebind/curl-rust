@@ -38,6 +38,11 @@ jobs:
             os: ubuntu-latest
             rust: stable
             docker: linux32
+            # Docker 29.4.2 on ubuntu-26.04 blocks socketcall(2),
+            # which i386 glibc uses ;)
+            # See <https://github.com/actions/runner-images/issues/14790>
+            # FIXME: remove this when the new change rolls out.
+            docker_args: --security-opt seccomp=unconfined
             target: i686-unknown-linux-gnu
           - build: x86_64-musl
             os: ubuntu-latest
@@ -85,6 +90,7 @@ jobs:
         mkdir .cargo target
         docker build -t rust -f ci/Dockerfile-${{ matrix.docker }} ci
         docker run \
+          ${{ matrix.docker_args }} \
           -w /src \
           -v `pwd`:/src:ro \
           -v `pwd`/target:/src/target \
