@@ -130,7 +130,7 @@ fn main() {
             .replace("@LIBCURL_LIBS@", "")
             .replace("@SUPPORT_FEATURES@", "")
             .replace("@SUPPORT_PROTOCOLS@", "")
-            .replace("@CURLVERSION@", "8.22.0"),
+            .replace("@CURLVERSION@", "8.24.0"),
     )
     .unwrap();
 
@@ -146,18 +146,17 @@ fn main() {
         .define("CURL_DISABLE_LDAPS", None)
         .define("CURL_DISABLE_POP3", None)
         .define("CURL_DISABLE_RTSP", None)
-        .define("CURL_DISABLE_SMB", None)
         .define("CURL_DISABLE_SMTP", None)
         .define("CURL_DISABLE_TELNET", None)
         .define("CURL_DISABLE_TFTP", None)
         .define("CURL_STATICLIB", None)
-        .define("ENABLE_IPV6", None)
+        .define("USE_IPV6", None)
         .define("HAVE_SOCKADDR_IN6_SIN6_SCOPE_ID", None)
         .define("HAVE_ASSERT_H", None)
         .define("CURL_OS", "\"unknown\"") // TODO
         .define("HAVE_ZLIB_H", None)
         .define("HAVE_LONGLONG", None)
-        .define("HAVE_LIBZ", None)
+        .define("CURL_HAVE_ZLIB", None)
         .define("HAVE_BOOL_T", None)
         .define("HAVE_STDBOOL_H", None)
         .define("HAVE_STDINT_H", None)
@@ -186,6 +185,7 @@ fn main() {
         .file("curl/lib/curl_get_line.c")
         .file("curl/lib/curl_memrchr.c")
         .file("curl/lib/curl_range.c")
+        .file("curl/lib/curl_refcount.c")
         .file("curl/lib/curl_sha512_256.c")
         .file("curl/lib/curl_share.c")
         .file("curl/lib/curl_threads.c")
@@ -193,7 +193,6 @@ fn main() {
         .file("curl/lib/curlx/base64.c")
         .file("curl/lib/curlx/basename.c")
         .file("curl/lib/curlx/dynbuf.c")
-        .file("curl/lib/curlx/fopen.c")
         .file("curl/lib/curlx/inet_ntop.c")
         .file("curl/lib/curlx/inet_pton.c")
         .file("curl/lib/curlx/nonblock.c")
@@ -206,6 +205,7 @@ fn main() {
         .file("curl/lib/curlx/timeval.c")
         .file("curl/lib/curlx/wait.c")
         .file("curl/lib/curlx/warnless.c")
+        .file("curl/lib/curlx/win32-fopen.c")
         .file("curl/lib/cw-out.c")
         .file("curl/lib/cw-pause.c")
         .file("curl/lib/dict.c")
@@ -215,6 +215,7 @@ fn main() {
         .file("curl/lib/file.c")
         .file("curl/lib/fileinfo.c")
         .file("curl/lib/formdata.c")
+        .file("curl/lib/frzn_strs.c")
         .file("curl/lib/ftp.c")
         .file("curl/lib/getenv.c")
         .file("curl/lib/getinfo.c")
@@ -250,6 +251,7 @@ fn main() {
         .file("curl/lib/progress.c")
         .file("curl/lib/protocol.c")
         .file("curl/lib/proxy.c")
+        .file("curl/lib/ptrarray.c")
         .file("curl/lib/rand.c")
         .file("curl/lib/ratelimit.c")
         .file("curl/lib/request.c")
@@ -259,7 +261,6 @@ fn main() {
         .file("curl/lib/setopt.c")
         .file("curl/lib/sha256.c")
         .file("curl/lib/slist.c")
-        .file("curl/lib/smb.c")
         .file("curl/lib/smtp.c")
         .file("curl/lib/socketpair.c")
         .file("curl/lib/socks.c")
@@ -272,9 +273,9 @@ fn main() {
         .file("curl/lib/thrdpool.c")
         .file("curl/lib/thrdqueue.c")
         .file("curl/lib/transfer.c")
+        .file("curl/lib/u8_strset.c")
+        .file("curl/lib/u32_ptrset.c")
         .file("curl/lib/uint-bset.c")
-        .file("curl/lib/uint-hash.c")
-        .file("curl/lib/uint-hashset.c")
         .file("curl/lib/uint-spbset.c")
         .file("curl/lib/uint-table.c")
         .file("curl/lib/url.c")
@@ -304,15 +305,7 @@ fn main() {
         .warnings(false);
 
     if cfg!(feature = "ntlm") {
-        cfg.file("curl/lib/curl_endian.c")
-            .file("curl/lib/curl_gethostname.c")
-            .file("curl/lib/curl_ntlm_core.c")
-            .file("curl/lib/http_ntlm.c")
-            .file("curl/lib/md4.c")
-            .file("curl/lib/vauth/ntlm.c")
-            .file("curl/lib/vauth/ntlm_sspi.c");
-    } else {
-        cfg.define("CURL_DISABLE_NTLM", None);
+        println!("cargo:warning=NTLM support has been removed as of curl 8.24.0.");
     }
 
     if cfg!(feature = "protocol-ftp") {
@@ -328,7 +321,8 @@ fn main() {
         cfg.define("USE_NGHTTP2", None)
             .define("NGHTTP2_STATICLIB", None)
             .file("curl/lib/cf-h2-proxy.c")
-            .file("curl/lib/http2.c");
+            .file("curl/lib/http2.c")
+            .file("curl/lib/ngh2_shim.c");
 
         println!("cargo:rustc-cfg=link_libnghttp2");
         if let Some(path) = env::var_os("DEP_NGHTTP2_ROOT") {
@@ -416,7 +410,6 @@ fn main() {
             .define("HAVE_IOCTLSOCKET_FIONBIO", None)
             .define("USE_WINSOCK", None)
             .file("curl/lib/bufref.c")
-            .file("curl/lib/system_win32.c")
             .file("curl/lib/vauth/digest_sspi.c")
             .file("curl/lib/curlx/multibyte.c")
             .file("curl/lib/curlx/version_win32.c")

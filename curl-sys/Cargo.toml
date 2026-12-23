@@ -1,6 +1,6 @@
 [package]
 name = "curl-sys"
-version = "0.4.91+curl-8.22.0"
+version = "0.4.92+curl-8.24.0"
 authors = ["Alex Crichton <alex@alexcrichton.com>", "Stephen M. Coakley <me@stephencoakley.com>"]
 links = "curl"
 build = "build.rs"
