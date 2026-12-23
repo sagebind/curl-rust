@@ -332,3 +332,24 @@ fn drop_easy_handle_before_multi() -> Result<(), Box<dyn Error>> {
 
     Ok(())
 }
+
+#[test]
+fn message_after_handle_drop() {
+    let m = Multi::new();
+    let mut e = Easy::new();
+    // An unknown scheme fails right away, without any network traffic.
+    t!(e.url("unknown://localhost"));
+    let mut h = t!(m.add(e));
+    t!(h.set_token(42));
+    while t!(m.perform()) > 0 {}
+
+    let mut h = Some(h);
+    let mut messages = 0;
+    m.messages(|msg| {
+        drop(h.take());
+        assert!(msg.result().unwrap().unwrap_err().is_unsupported_protocol());
+        assert_eq!(t!(msg.token()), 42);
+        messages += 1;
+    });
+    assert_eq!(messages, 1);
+}
