@@ -54,7 +54,13 @@ struct MultiInner {
 ///
 /// Currently only indicates whether a transfer is done.
 pub struct Message<'multi> {
+    // Only used by `Debug`. The `CURLMsg` lives inside the easy handle, which
+    // may be dropped while this `Message` exists, so never dereference it.
     ptr: *mut curl_sys::CURLMsg,
+    msg: curl_sys::CURLMSG,
+    easy_handle: *mut curl_sys::CURL,
+    data: *mut c_void,
+    token: Result<usize, Error>,
     _multi: &'multi Multi,
 }
 
@@ -508,7 +514,23 @@ impl Multi {
                 if ptr.is_null() {
                     break;
                 }
-                f(Message { ptr, _multi: self })
+                // Copy everything out now, while the easy handle is still
+                // alive, as `f` is free to drop it.
+                let easy_handle = (*ptr).easy_handle;
+                let mut token = 0usize;
+                let rc = curl_sys::curl_easy_getinfo(
+                    easy_handle,
+                    curl_sys::CURLINFO_PRIVATE,
+                    &mut token,
+                );
+                f(Message {
+                    ptr,
+                    msg: (*ptr).msg,
+                    easy_handle,
+                    data: (*ptr).data,
+                    token: crate::cvt(rc).map(|()| token),
+                    _multi: self,
+                })
             }
         }
     }
@@ -1150,12 +1172,10 @@ impl<'multi> Message<'multi> {
     /// provide better error messages as the associated error data on the
     /// handle can be associated with the error type.
     pub fn result(&self) -> Option<Result<(), Error>> {
-        unsafe {
-            if (*self.ptr).msg == curl_sys::CURLMSG_DONE {
-                Some(crate::cvt((*self.ptr).data as curl_sys::CURLcode))
-            } else {
-                None
-            }
+        if self.msg == curl_sys::CURLMSG_DONE {
+            Some(crate::cvt(self.data as curl_sys::CURLcode))
+        } else {
+            None
         }
     }
 
@@ -1198,30 +1218,23 @@ impl<'multi> Message<'multi> {
     /// Returns whether this easy message was for the specified easy handle or
     /// not.
     pub fn is_for(&self, handle: &EasyHandle) -> bool {
-        unsafe { (*self.ptr).easy_handle == handle.easy.raw() }
+        self.easy_handle == handle.easy.raw()
     }
 
     /// Same as `is_for`, but for `Easy2Handle`.
     pub fn is_for2<H>(&self, handle: &Easy2Handle<H>) -> bool {
-        unsafe { (*self.ptr).easy_handle == handle.easy.raw() }
+        self.easy_handle == handle.easy.raw()
     }
 
     /// Returns the token associated with the easy handle that this message
     /// represents a completion for.
     ///
     /// This function will return the token assigned with
-    /// `EasyHandle::set_token`. This reads the `CURLINFO_PRIVATE` field of the
-    /// underlying `*mut CURL`.
+    /// `EasyHandle::set_token`. This is the value of the `CURLINFO_PRIVATE`
+    /// field of the underlying `*mut CURL` at the time the message was
+    /// received.
     pub fn token(&self) -> Result<usize, Error> {
-        unsafe {
-            let mut p = 0usize;
-            crate::cvt(curl_sys::curl_easy_getinfo(
-                (*self.ptr).easy_handle,
-                curl_sys::CURLINFO_PRIVATE,
-                &mut p,
-            ))?;
-            Ok(p)
-        }
+        self.token.clone()
     }
 }
 
