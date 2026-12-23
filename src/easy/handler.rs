@@ -3774,8 +3774,7 @@ impl Auth {
     /// challenge-response and hash concept similar to Digest, to prevent the
     /// password from being eavesdropped.
     ///
-    /// You need to build libcurl with either OpenSSL, GnuTLS or NSS support for
-    /// this option to work, or build libcurl on Windows with SSPI support.
+    /// NTLM support was removed in libcurl 8.24.0.
     pub fn ntlm(&mut self, on: bool) -> &mut Auth {
         self.flag(curl_sys::CURLAUTH_NTLM, on)
     }
