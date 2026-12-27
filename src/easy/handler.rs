@@ -3590,7 +3590,10 @@ extern "C" fn read_cb<H: Handler>(
 ) -> size_t {
     panic::catch(|| unsafe {
         let input = slice::from_raw_parts_mut(ptr as *mut u8, size * nmemb);
+        let len = input.len();
         match (*(data as *mut Inner<H>)).handler.read(input) {
+            // Not every libcurl protocol checks the count itself.
+            Ok(s) if s > len => curl_sys::CURL_READFUNC_ABORT,
             Ok(s) => s,
             Err(ReadError::Pause) => curl_sys::CURL_READFUNC_PAUSE,
             Err(ReadError::Abort) => curl_sys::CURL_READFUNC_ABORT,

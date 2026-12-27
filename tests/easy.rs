@@ -1,5 +1,6 @@
 use std::cell::{Cell, RefCell};
 use std::io::Read;
+use std::net::TcpListener;
 use std::rc::Rc;
 use std::str;
 use std::time::Duration;
@@ -134,6 +135,26 @@ fn upload_nonzero_size() {
     }
 
     assert_eq!(h.upload_size().unwrap(), 5_f64);
+}
+
+#[test]
+fn read_more_than_buffer() {
+    // Whether the headers are sent before the abort depends on the libcurl
+    // version, so only accept the connection and don't check the request.
+    let listener = t!(TcpListener::bind("127.0.0.1:0"));
+    let url = format!("http://{}/", t!(listener.local_addr()));
+
+    let mut list = List::new();
+    t!(list.append("Expect:"));
+    let mut h = handle();
+    t!(h.url(&url));
+    t!(h.put(true));
+    t!(h.in_filesize(5));
+    t!(h.upload(true));
+    t!(h.http_headers(list));
+    t!(h.read_function(|buf| Ok(buf.len() + 1)));
+    let err = h.perform().unwrap_err();
+    assert!(err.is_aborted_by_callback(), "{:?}", err);
 }
 
 #[test]
