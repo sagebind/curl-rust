@@ -137,6 +137,31 @@ fn upload_nonzero_size() {
 }
 
 #[test]
+fn read_more_than_buffer() {
+    let s = Server::new();
+    s.receive(
+        "\
+         PUT / HTTP/1.1\r\n\
+         Host: 127.0.0.1:$PORT\r\n\
+         Accept: */*\r\n\
+         Content-Length: 5\r\n\
+         \r\n",
+    );
+
+    let mut list = List::new();
+    t!(list.append("Expect:"));
+    let mut h = handle();
+    t!(h.url(&s.url("/")));
+    t!(h.put(true));
+    t!(h.in_filesize(5));
+    t!(h.upload(true));
+    t!(h.http_headers(list));
+    t!(h.read_function(|buf| Ok(buf.len() + 1)));
+    let err = h.perform().unwrap_err();
+    assert!(err.is_aborted_by_callback(), "{:?}", err);
+}
+
+#[test]
 fn get_path() {
     let s = Server::new();
     s.receive(
